@@ -1,0 +1,23 @@
+apiVersion: v1
+data:
+  backup.sh: |-
+    #!/usr/bin/env ash
+    BACKUP_DIR="/backup"
+    DATA_DIR="/data"
+    TIMESTAMP=$(date '+%Y-%m-%d_%H-%M')
+    BACKUP_FILE="$BACKUP_DIR/$TIMESTAMP.tar.gz"
+    
+
+    if ! tar -czf "$BACKUP_FILE" -C "$DATA_DIR" .; then
+      echo "Ошибка: не удалось создать архив $BACKUP_FILE" >&2
+      exit 1
+    fi
+    
+    echo "Бэкап создан: $BACKUP_FILE"
+    
+    find "$BACKUP_DIR" -type f -mtime +182 -print0 | xargs -0 rm -f
+    echo "Старые бэкапы удалены"
+kind: ConfigMap
+metadata:
+  name: minio-init
+  namespace: storage

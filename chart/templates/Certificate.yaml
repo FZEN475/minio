@@ -1,0 +1,58 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: cm-minio-tls
+  namespace: storage
+spec:
+  additionalOutputFormats:
+    - type: CombinedPEM
+  dnsNames:
+    - minio.fzen.pro
+    - minio.storage.svc
+  emailAddresses:
+    - admin@fzen.pro
+  ipAddresses:
+    - 127.0.0.1
+  isCA: false
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: root-intermediate0-ci
+  secretName: cm-minio-tls
+  subject:
+    organizations:
+      - cert-manager
+  usages:
+    - digital signature
+    - key encipherment
+    - server auth
+    - client auth
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: cm-minio-client-etcd-tls
+  namespace: storage
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "0"
+spec:
+  commonName: minio-client
+  additionalOutputFormats:
+    - type: CombinedPEM
+  dnsNames: []
+  emailAddresses:
+    - admin@fzen.pro
+  ipAddresses: []
+  isCA: false
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: vault-etcd-ci
+  secretName: cm-minio-client-etcd-tls
+  subject:
+    organizations:
+      - cert-manager
+  usages:
+    - digital signature
+    - client auth

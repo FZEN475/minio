@@ -1,0 +1,54 @@
+{{- if .Values.clearInstall }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: minio-clear-install
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "0"
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 300
+  template:
+    spec:
+      containers:
+        - name: minio-clear-install
+          image: "ghcr.io/fzen475/multitool:latest"
+          command:
+            - "sh"
+            - "-c"
+            - |
+              echo "Deleting all keys with prefix 'config/iam/'"
+              etcdctl del 'config/iam/' --prefix \
+                --cacert='/etc/etcd/tls/ca.crt' \
+                --cert='/etc/etcd/tls/tls.crt' \
+                --key='/etc/etcd/tls/tls.key' \
+                --endpoints='https://192.168.2.2:2381'
+          env:
+            - name: MC_CONFIG_DIR
+              value: /root/.mc
+          volumeMounts:
+            - name: mc-config
+              mountPath: /root/.mc
+            - name: cm-minio-client-etcd-tls
+              mountPath: /etc/etcd/tls
+              readOnly: true
+      restartPolicy: Never
+      volumes:
+        - name: mc-config
+          emptyDir: {}
+        - name: cm-minio-client-etcd-tls
+          secret:
+            secretName: cm-minio-client-etcd-tls
+      {{- with .Values.minio.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- include "minio.imagePullSecrets" . | indent 6 }}
+      {{- with .Values.minio.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.minio.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+  {{- end }}

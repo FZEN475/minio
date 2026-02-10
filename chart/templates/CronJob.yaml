@@ -1,0 +1,60 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup-minio
+  namespace: "storage"
+spec:
+  schedule: "@daily"
+  timeZone: Europe/Moscow
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          restartPolicy: Never
+          nodeSelector:
+            kubernetes.io/hostname: "storage01"
+          tolerations:
+            - key: "node-role.kubernetes.io/control-plane"
+              operator: "Exists"
+              effect: "NoSchedule"
+          containers:
+            - name: backup-minio
+              image: ghcr.io/fzen475/multitool:latest
+              imagePullPolicy: Always
+              command:
+                - ash
+                - -c
+                - |
+                  /backup.sh
+              volumeMounts:
+                - mountPath: /backup.sh
+                  name: minio-init
+                  subPath: backup.sh
+                  readOnly: true
+                - name: backup
+                  mountPath: /backup
+                - name: minio-data
+                  mountPath: /data
+          dnsPolicy: ClusterFirst
+          volumes:
+            - name: minio-init
+              configMap:
+                defaultMode: 0744
+                name: minio-init
+                items:
+                  - key: backup.sh
+                    path: backup.sh
+            - name: backup
+              persistentVolumeClaim:
+                claimName: backup-minio-pvc
+            - name: minio-data
+              persistentVolumeClaim:
+                claimName: {{ template "minio.fullname" . }} 
+---
+                
+                
